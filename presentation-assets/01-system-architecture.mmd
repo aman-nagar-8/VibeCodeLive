@@ -1,0 +1,117 @@
+graph TB
+    %% ==========================================
+    %% TEACHVIEW LIVE / VIBECODELIVE SYSTEM ARCHITECTURE
+    %% ==========================================
+
+    subgraph UserLayer ["1. USER LAYER"]
+        Teacher["👨‍🏫 Teacher / Host<br/><i>(Desktop Browser)</i>"]
+        StudentA["👨‍🎓 Student A<br/><i>(Desktop Browser)</i>"]
+        StudentB["👩‍🎓 Student B<br/><i>(Desktop Browser)</i>"]
+    end
+
+    subgraph FrontendLayer ["2. FRONTEND CLIENT LAYER (Next.js 16 / React 19)"]
+        direction TB
+        subgraph TeacherUI ["Teacher Workspace (/meeting/admin/[id])"]
+            TeacherDash["Teacher Dashboard & Controls"]
+            TeacherEditor["Monaco Broadcast Editor"]
+            StudentGrid["Student Integrity Grid<br/><i>(UserCard.jsx with AI Scores)</i>"]
+            StudentInspector["On-Demand Code Inspector<br/><i>(ReadOnlyCodeViewer.jsx)</i>"]
+        end
+
+        subgraph StudentUI ["Student Workspace (/meeting/member/[id])"]
+            ParallelLeft["Parallel Route @left<br/><i>(AdminLiveCodeViewer.jsx)</i>"]
+            ParallelRight["Parallel Route @right<br/><i>(Monaco Workspace + Runner)</i>"]
+            TelemetryHook["useStudentTracking Hook<br/><i>(Zero Re-render Telemetry)</i>"]
+        end
+
+        subgraph ClientStateAndComms ["Client State & Network Clients"]
+            ReduxStore["Redux Toolkit Store<br/><i>(meetingSlice, chatSlice, joinSlice)</i>"]
+            AxiosClient["Axios API Client<br/><i>(Bearer Token + 401 Auto-Refresh)</i>"]
+            SocketClient["Socket.IO Client Service<br/><i>(lib/socketService.ts)</i>"]
+        end
+    end
+
+    subgraph BackendAppLayer ["3. APPLICATION SERVER LAYER (Next.js 16 App Router)"]
+        direction TB
+        subgraph APIRoutes ["REST API Endpoints (/app/api)"]
+            AuthAPIs["Auth Routes (/api/login/*)<br/><i>(Login, Register, Refresh, OTP)</i>"]
+            MeetingAPIs["Meeting Lifecycle (/api/*)<br/><i>(createmeeting, joinmeeting)</i>"]
+            CompilerProxy["Compiler Proxy (/api/run)<br/><i>(Multi-language Validation)</i>"]
+            AISnapshotRoute["Telemetry Evaluator (/api/meeting/snapShot)<br/><i>(Context Builder & AI Scoring)</i>"]
+        end
+        RateLimitGuard["Upstash Rate Limit Guard<br/><i>(Sliding Window: 5 req/min)</i>"]
+    end
+
+    subgraph WebSocketServerLayer ["4. REAL-TIME WEBSOCKET LAYER (Node.js / Express :4000)"]
+        direction TB
+        SocketAuth["Socket Auth Guard<br/><i>(JWT Verification: SOCKET_JWT_SECRET)</i>"]
+        RoomManager["Room Partitioning & Relay<br/><i>(meetingId & meetingId:admin rooms)</i>"]
+        InMemoryState["In-Memory Room State Cache<br/><i>(roomAdminState, roomStudentSnapshots, roomChatMessages)</i>"]
+    end
+
+    subgraph DataLayer ["5. DATA PERSISTENCE LAYER"]
+        direction LR
+        MongoDB[("MongoDB Atlas Database<br/><i>(User, Meeting, RefreshToken, ChatMessage, OTP)</i>")]
+        UpstashRedis[("Upstash Redis Cache<br/><i>(Sliding Window Rate Limiter)</i>")]
+    end
+
+    subgraph ExternalServices ["6. EXTERNAL SERVICES & AI ENGINES"]
+        direction LR
+        ClaudeAI["🤖 Anthropic Claude API<br/><i>(claude-sonnet-4-20250514)</i>"]
+        Judge0["⚡ RapidAPI / Judge0 CE<br/><i>(Sandbox Code Execution Engine)</i>"]
+        GmailService["📧 Gmail SMTP Server<br/><i>(Nodemailer Email & OTP Dispatch)</i>"]
+        GoogleOAuth["🔑 Google Identity Provider<br/><i>(NextAuth OAuth 2.0)</i>"]
+    end
+
+    %% User Interactions
+    Teacher --> TeacherUI
+    StudentA --> StudentUI
+    StudentB --> StudentUI
+
+    TeacherUI --> ReduxStore
+    StudentUI --> ReduxStore
+    TelemetryHook -.->|Captures Monaco Events| StudentUI
+
+    %% Client Network Connections
+    TeacherUI --> AxiosClient
+    StudentUI --> AxiosClient
+    TeacherUI <==>|Bi-directional Events| SocketClient
+    StudentUI <==>|Bi-directional Events| SocketClient
+
+    %% HTTP Calls to App Server
+    AxiosClient -->|POST /api/login, /api/login/refresh| AuthAPIs
+    AxiosClient -->|POST /api/createmeeting, /api/joinmeeting| MeetingAPIs
+    AxiosClient -->|POST /api/run (Code Exec)| CompilerProxy
+    AxiosClient -->|POST /api/meeting/snapShot (Periodic)| AISnapshotRoute
+
+    %% Security & Rate Limiting
+    AuthAPIs --> RateLimitGuard
+    RateLimitGuard --> UpstashRedis
+
+    %% Backend to Database & External
+    AuthAPIs --> MongoDB
+    MeetingAPIs --> MongoDB
+    AuthAPIs --> GmailService
+    AuthAPIs -.-> GoogleOAuth
+    CompilerProxy -->|Sandboxed Execution Request| Judge0
+    AISnapshotRoute -->|Evaluates Telemetry Prompt| ClaudeAI
+
+    %% Real-time Socket Communication
+    SocketClient <== "WSS Handshake (socketAuth JWT)" ==> SocketAuth
+    SocketAuth --> RoomManager
+    RoomManager <--> InMemoryState
+
+    %% Style classes for PPT visual appeal
+    classDef userStyle fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#ffffff
+    classDef clientStyle fill:#0f172a,stroke:#818cf8,stroke-width:1.5px,color:#f8fafc
+    classDef serverStyle fill:#111827,stroke:#34d399,stroke-width:1.5px,color:#f8fafc
+    classDef socketStyle fill:#18181b,stroke:#f59e0b,stroke-width:2px,color:#f8fafc
+    classDef dbStyle fill:#1c1917,stroke:#ec4899,stroke-width:2px,color:#f8fafc
+    classDef extStyle fill:#09090b,stroke:#a855f7,stroke-width:1.5px,color:#f8fafc
+
+    class Teacher,StudentA,StudentB userStyle
+    class TeacherUI,StudentUI,ClientStateAndComms,TeacherDash,TeacherEditor,StudentGrid,StudentInspector,ParallelLeft,ParallelRight,TelemetryHook,ReduxStore,AxiosClient,SocketClient clientStyle
+    class BackendAppLayer,APIRoutes,AuthAPIs,MeetingAPIs,CompilerProxy,AISnapshotRoute,RateLimitGuard serverStyle
+    class WebSocketServerLayer,SocketAuth,RoomManager,InMemoryState socketStyle
+    class MongoDB,UpstashRedis dbStyle
+    class ClaudeAI,Judge0,GmailService,GoogleOAuth extStyle

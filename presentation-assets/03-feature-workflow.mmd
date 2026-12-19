@@ -1,0 +1,53 @@
+%% ==========================================================
+%% TEACHVIEW LIVE: CORE FEATURE WORKFLOW
+%% Real-Time Student Telemetry & AI Evaluation Pipeline
+%% ==========================================================
+
+sequenceDiagram
+    autonumber
+    actor Student as 👨‍🎓 Student
+    participant Monaco as 💻 Monaco Editor (Browser DOM)
+    participant Tracker as 📊 useStudentTracking Hook (useRef)
+    participant SnapAPI as ⚙️ Next.js API (/api/meeting/snapShot)
+    participant ClaudeAI as 🤖 Anthropic Claude API (claude-3-5-sonnet)
+    participant Socket as ⚡ Socket.IO Server (:4000)
+    actor Teacher as 👨‍🏫 Teacher Dashboard (UserCard.jsx)
+
+    Note over Student,Monaco: 1. Continuous Low-Overhead Event Interception
+    Student->>Monaco: Types code in editor
+    Monaco->>Tracker: onKeyDown event (increments keystrokes, calculates backspaceRatio)
+    Student->>Monaco: Pastes external code (>50 chars)
+    Monaco->>Tracker: onDidPaste event (flags LARGE_PASTE_DETECTED)
+    Student->>Monaco: Switches browser tab / window blur
+    Monaco->>Tracker: visibilitychange event (flags FREQUENT_TAB_SWITCHES)
+    Student->>Monaco: Runs code (Judge0 compilation)
+    Monaco->>Tracker: Watcher intercepts output (records errors, runAttempts, repeated errors)
+
+    Note over Tracker,SnapAPI: 2. Telemetry Aggregation & Periodic Snapshot Dispatch
+    Tracker->>Tracker: Warmup timer (5s) or periodic timer (every 30s) fires
+    Tracker->>SnapAPI: POST /api/meeting/snapShot { keystrokes, backspaceRatio, pasteEvents, flags, code, latestOutput }
+    
+    Note over SnapAPI,ClaudeAI: 3. Heuristic Context Building & AI Evaluation
+    SnapAPI->>SnapAPI: buildBehaviorContext() extracts derived metrics & sets activity label
+    alt Live AI Mode Enabled
+        SnapAPI->>ClaudeAI: POST /v1/messages with structured telemetry prompt
+        ClaudeAI-->>SnapAPI: JSON { score: 72, label: "Moderate Risk", summary: "...", flags_explained: [...] }
+    else Offline / Fallback Demo Mode
+        SnapAPI->>SnapAPI: Selects deterministic scored snapshot based on heuristic flags
+    end
+    SnapAPI-->>Tracker: 200 OK { snapshot: { studentId, score, label, summary, contextLines } }
+
+    Note over Tracker,Socket: 4. Real-Time Socket Broadcast to Instructor
+    Tracker->>Socket: emit("code-snapshot", { meetingId, snapshot })
+    Socket->>Socket: Room Router filters: broadcasts ONLY to ${meetingId}:admin
+    Socket-->>Teacher: emit("receive-code-snapshot", snapshotPayload)
+
+    Note over Teacher: 5. Teacher UI Visual Reaction & Intervention
+    Teacher->>Teacher: Redux meetingSlice updates student snapshot
+    Teacher->>Teacher: UserCard header turns amber ("Moderate Risk", 72% score)
+    Teacher->>Teacher: Accordion expands: displays AI advice ("Student pasted code early; verify logic")
+    Teacher->>Socket: emit("request-student-code", { studentId })
+    Socket-->>Student: emit("get-current-code")
+    Student-->>Socket: emit("student-code-response", { code })
+    Socket-->>Teacher: emit("receive-student-code", { code })
+    Teacher->>Teacher: Opens ReadOnlyCodeViewer to inspect Student's exact code in real-time

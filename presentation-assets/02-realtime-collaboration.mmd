@@ -1,0 +1,58 @@
+sequenceDiagram
+    autonumber
+    actor Teacher as 👨‍🏫 Teacher Dashboard
+    participant SocketServer as ⚡ Socket.IO Server (:4000)
+    actor StudentA as 👨‍🎓 Student A
+    actor StudentB as 👩‍🎓 Student B
+
+    Note over Teacher,StudentB: PHASE 1: Authenticated Handshake & Room Partitioning
+    StudentA->>SocketServer: io.connect() { auth: { token: socketAuth } }
+    SocketServer->>SocketServer: auth.middleware verifies JWT (role: "student")
+    StudentA->>SocketServer: emit("join-meeting", { meetingId: "room_101" })
+    SocketServer->>SocketServer: StudentA joins "room_101"
+    
+    StudentB->>SocketServer: io.connect() { auth: { token: socketAuth } }
+    StudentB->>SocketServer: emit("join-meeting", { meetingId: "room_101" })
+    SocketServer->>SocketServer: StudentB joins "room_101"
+
+    Teacher->>SocketServer: io.connect() { auth: { token: socketAuth } }
+    SocketServer->>SocketServer: auth.middleware verifies JWT (isHost: true, role: "teacher")
+    Teacher->>SocketServer: emit("join-meeting", { meetingId: "room_101" })
+    SocketServer->>SocketServer: Teacher joins "room_101" AND "room_101:admin"
+    SocketServer-->>Teacher: emit("meeting-members", [Teacher, StudentA, StudentB])
+    SocketServer-->>StudentA: emit("user-joined", { user: Teacher })
+    SocketServer-->>StudentB: emit("user-joined", { user: Teacher })
+
+    Note over Teacher,StudentB: PHASE 2: Live Teacher Code Broadcasting & State Sync
+    Teacher->>SocketServer: emit("send-code", { meetingId: "room_101", code: "function solve() { ... }", language: "javascript" })
+    SocketServer->>SocketServer: Caches in roomAdminState.set("room_101", codeState)
+    SocketServer-->>StudentA: emit("receive-code", { code, language, from: "Teacher" })
+    SocketServer-->>StudentB: emit("receive-code", { code, language, from: "Teacher" })
+    Teacher->>SocketServer: emit("send-admin-output", { meetingId: "room_101", output: [{ Data: "Running tests...", type: "stdout" }] })
+    SocketServer-->>StudentA: emit("receive-admin-output", { output, from: "Teacher" })
+    SocketServer-->>StudentB: emit("receive-admin-output", { output, from: "Teacher" })
+
+    Note over StudentA,Teacher: PHASE 3: Student Telemetry Snapshot Relay (Targeted to Admin Room)
+    StudentA->>StudentA: useStudentTracking captures typing, paste, & tab-switch events
+    StudentA->>StudentA: Telemetry interval fires (Every 30s)
+    StudentA->>SocketServer: emit("code-snapshot", { meetingId: "room_101", snapshot: { score: 72, label: "Moderate Risk", ... } })
+    SocketServer->>SocketServer: Caches in roomStudentSnapshots.get("room_101")
+    SocketServer-->>Teacher: to("room_101:admin").emit("receive-code-snapshot", { snapshot, studentId: "StudentA" })
+    Note over Teacher: Teacher UserCard updates AI score (72%) & behavioral warning badges
+
+    Note over Teacher,StudentA: PHASE 4: On-Demand Student Code Inspection
+    Teacher->>Teacher: Teacher clicks "See Code" on Student A's UserCard
+    Teacher->>SocketServer: emit("request-student-code", { requestId: "req_01", meetingId: "room_101", studentId: "StudentA" })
+    SocketServer->>SocketServer: Verifies Teacher permissions & locates Student A socket
+    SocketServer-->>StudentA: emit("get-current-code", { requestId: "req_01", meetingId: "room_101", teacherId: "Teacher" })
+    StudentA->>StudentA: Reads active Monaco editor model
+    StudentA->>SocketServer: emit("student-code-response", { requestId: "req_01", meetingId: "room_101", code: "...", language: "javascript" })
+    SocketServer-->>Teacher: emit("receive-student-code", { requestId: "req_01", studentId: "StudentA", code, language })
+    Note over Teacher: ReadOnlyCodeViewer opens dedicated tab displaying Student A's live code
+
+    Note over Teacher,StudentB: PHASE 5: Real-Time Classroom Chat
+    StudentB->>SocketServer: emit("send-chat-message", { meetingId: "room_101", message: "Teacher, could you explain line 5?" })
+    SocketServer->>SocketServer: Stores message in roomChatMessages (max 50)
+    SocketServer-->>Teacher: emit("receive-chat-message", chatMessage)
+    SocketServer-->>StudentA: emit("receive-chat-message", chatMessage)
+    SocketServer-->>StudentB: emit("receive-chat-message", chatMessage)
