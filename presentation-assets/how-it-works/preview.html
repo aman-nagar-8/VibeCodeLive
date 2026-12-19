@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How TeachView Live Works — Hackathon Slide Preview</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #09090b;
+      --card-bg: #121216;
+      --border: #27272a;
+      --accent: #38bdf8;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .title p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      background: #1e293b;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+    .slide-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0f0f12;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      position: relative;
+      overflow: hidden;
+    }
+    .slide-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      margin-bottom: 8px;
+      align-self: flex-start;
+    }
+    .slide-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+    .slide-subtitle {
+      font-size: 13px;
+      color: #a1a1aa;
+      margin-bottom: 16px;
+    }
+    .mermaid-wrapper {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+    .mermaid {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .mermaid svg {
+      max-width: 100%;
+      max-height: 100%;
+      height: auto;
+    }
+    .notes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 10px;
+    }
+    .note-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .note-card h3 {
+      font-size: 16px;
+      color: #38bdf8;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .note-card p, .note-card li {
+      font-size: 13px;
+      color: #d4d4d8;
+      line-height: 1.6;
+    }
+    .script-text {
+      background: #09090b;
+      border-left: 3px solid #38bdf8;
+      padding: 12px 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-style: italic;
+      color: #e4e4e7;
+      line-height: 1.6;
+    }
+    ul {
+      margin-left: 18px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">
+        <h1>TeachView Live — Hackathon Slide Deck Assets</h1>
+        <p>Presentation-Ready 16:9 Workflow Diagram & Presenter Speech Guide</p>
+      </div>
+      <div class="actions">
+        <button onclick="downloadSVG()">Download SVG for PPT</button>
+        <button onclick="window.print()">Print / Export PDF</button>
+      </div>
+    </div>
+
+    <!-- 16:9 Slide Preview Container -->
+    <div class="slide-frame" id="slideFrame">
+      <span class="slide-badge">Hackathon Round 1 · Platform Workflow</span>
+      <h2 class="slide-title">How TeachView Live Works</h2>
+      <p class="slide-subtitle">A seamless 5-stage collaborative live coding and continuous pedagogical feedback loop</p>
+
+      <div class="mermaid-wrapper">
+        <div class="mermaid" id="diagramContent">
+flowchart LR
+    subgraph S1 ["STAGE 1 · SETUP"]
+        direction TB
+        InstCreate["👨‍🏫 <b>Instructor</b><br/>Creates coding session<br/>via dashboard"]
+        PlatformLink["⚡ <b>TeachView Live</b><br/>Generates unique<br/>meeting URL & code"]
+        InstCreate --> PlatformLink
+    end
+
+    subgraph S2 ["STAGE 2 · ONBOARDING"]
+        direction TB
+        StudJoin["👨‍🎓 <b>Students</b><br/>Enter session URL<br/>& join classroom"]
+        PlatformConn["⚡ <b>TeachView Live</b><br/>Authenticates & connects<br/>to real-time room"]
+        StudJoin --> PlatformConn
+    end
+
+    subgraph S3 ["STAGE 3 · LIVE CODING & COLLABORATION"]
+        direction TB
+        StudCode["👨‍🎓 <b>Student Workspace</b><br/>• Writes code in Monaco editor<br/>• Runs code & views outputs<br/>• Views teacher's live code"]
+        StudChat["💬 <b>Classroom Chat</b><br/>Asks questions & collaborates"]
+        StudCode --- StudChat
+    end
+
+    subgraph S4 ["STAGE 4 · LIVE MONITORING & INSPECTION"]
+        direction TB
+        InstMonitor["👨‍🏫 <b>Instructor Grid</b><br/>• Real-time participant status<br/>• Active, idle, & error counts<br/>• Instant visibility across class"]
+        InstInspect["🔍 <b>On-Demand Code Pull</b><br/>One-click inspect of any<br/>student's live editor buffer"]
+        InstMonitor --> InstInspect
+    end
+
+    subgraph S5 ["STAGE 5 · AI INSIGHTS & INTERVENTION"]
+        direction TB
+        AIProcess["🤖 <b>AI Analysis Engine</b><br/>Processes low-overhead telemetry<br/><i>(keystrokes, pastes, errors, tabs)</i>"]
+        AISnapshot["📋 <b>4-Point Diagnostic Card</b><br/><b>1. Status:</b> Active / Idle / Stuck<br/><b>2. Progress:</b> Code written & runs<br/><b>3. Struggles:</b> Logic & syntax loops<br/><b>4. Advice:</b> Tailored teacher tip"]
+        AIProcess --> AISnapshot
+    end
+
+    %% Sequential Main User Journey
+    PlatformLink ==>|Shares link| StudJoin
+    PlatformConn ==>|Initializes workspace| StudCode
+    StudCode ==>|Streams low-overhead telemetry| AIProcess
+    AISnapshot ==>|Displays alerts & scores| InstMonitor
+
+    %% Continuous Feedback & Guidance Loop
+    InstInspect -.->|Broadcasts code solution / hints| StudCode
+    InstMonitor -.->|Direct live chat guidance| StudChat
+
+    %% Styling classes
+    classDef instStyle fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#ffffff
+    classDef studStyle fill:#0f172a,stroke:#818cf8,stroke-width:2px,color:#ffffff
+    classDef platStyle fill:#111827,stroke:#34d399,stroke-width:2px,color:#ffffff
+    classDef aiStyle fill:#1c1917,stroke:#f59e0b,stroke-width:2px,color:#ffffff
+    classDef snapStyle fill:#2e1065,stroke:#c084fc,stroke-width:2px,color:#ffffff
+
+    class InstCreate,InstMonitor,InstInspect instStyle
+    class StudJoin,StudCode,StudChat studStyle
+    class PlatformLink,PlatformConn platStyle
+    class AIProcess aiStyle
+    class AISnapshot snapStyle
+        </div>
+      </div>
+    </div>
+
+    <!-- Presentation Rehearsal Section -->
+    <div class="notes-grid">
+      <div class="note-card">
+        <h3>🎙️ 35-Second Presenter Script</h3>
+        <div class="script-text">
+          "The workflow begins in seconds: an instructor creates a live coding session, generating a shareable link that students use to instantly enter the classroom. Inside the workspace, students write and execute code in real time while following the teacher’s live broadcast code side-by-side. But what makes TeachView Live transformative is our low-overhead telemetry: as students code, our platform tracks typing cadence, error loops, and idle pauses without slowing down their editor. Every thirty seconds, an AI diagnostic gives the teacher a clear four-point snapshot: who is on track, who is stuck, and exactly why. With a single click, the teacher can pull a struggling student’s live code, broadcast a targeted hint, or answer questions in chat—turning passive lectures into a continuous, real-time learning loop."
+        </div>
+      </div>
+
+      <div class="note-card">
+        <h3>📋 Slide Breakdown</h3>
+        <ul>
+          <li><strong>Stage 1 (Setup):</strong> Instructor creates session; platform generates unique code and URL.</li>
+          <li><strong>Stage 2 (Onboarding):</strong> Students join via link; instant authentication into room.</li>
+          <li><strong>Stage 3 (Participation):</strong> Monaco editor with multi-language execution (Judge0 CE) and live classroom chat.</li>
+          <li><strong>Stage 4 (Monitoring):</strong> Real-time grid of all students + one-click live code inspection.</li>
+          <li><strong>Stage 5 (AI Insights):</strong> 4-point diagnostic card (Status, Progress, Struggles, Advice).</li>
+          <li><strong>Feedback Loop:</strong> Dotted returning line shows teacher intervention (code broadcast & chat hints).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose',
+      flowchart: {
+        useMaxWidth: true,
+        htmlLabels: true,
+        curve: 'basis'
+      }
+    });
+
+    function downloadSVG() {
+      const svgElement = document.querySelector('.mermaid svg');
+      if (!svgElement) {
+        alert("Diagram is still rendering, please wait 1 second.");
+        return;
+      }
+      const svgData = new XMLSerializer().serializeToString(svgElement);
+      const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "how-teachview-live-works.svg";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

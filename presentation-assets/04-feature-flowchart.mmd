@@ -1,0 +1,70 @@
+flowchart TD
+    %% ==========================================================
+    %% TEACHVIEW LIVE: SIMPLIFIED FEATURE FLOWCHART
+    %% Telemetry Event Pipeline & Decision Logic
+    %% ==========================================
+
+    Start([Student Types in Monaco Editor]) --> Intercept[Monaco Disposables & Event Watchers]
+
+    subgraph EdgeCollection ["Step 1: Low-Overhead Telemetry Capture (Browser)"]
+        Intercept --> KeyCheck{Keystroke Event?}
+        KeyCheck -- Yes --> CountKey[Increment Keystrokes & Check Backspace Ratio]
+        
+        Intercept --> PasteCheck{Paste Event?}
+        PasteCheck -- >50 Chars --> FlagPaste[Flag: LARGE_PASTE_DETECTED]
+        
+        Intercept --> TabCheck{Tab Switched?}
+        TabCheck -- Hidden --> FlagTab[Increment tabSwitchCount<br/>Flag: FREQUENT_TAB_SWITCHES]
+        
+        Intercept --> RunCheck{Code Executed?}
+        RunCheck -- Output Received --> CheckErr[Track Errors & Repeat Failures]
+    end
+
+    CountKey --> LocalRef[(useRef Session Buffer<br/>Zero React Re-renders)]
+    FlagPaste --> LocalRef
+    FlagTab --> LocalRef
+    CheckErr --> LocalRef
+
+    subgraph PeriodicDispatch ["Step 2: Snapshot Engine"]
+        LocalRef --> TimerFired{Interval Fired?<br/>5s Warmup / 30s Periodic}
+        TimerFired -- Yes --> BuildReport[getReport: Compile Metrics & Flags]
+        BuildReport --> PostSnap[HTTP POST /api/meeting/snapShot]
+    end
+
+    subgraph BackendAI ["Step 3: Server Heuristics & AI Evaluation"]
+        PostSnap --> ContextGen[buildBehaviorContext: Calculate Derived Signals]
+        ContextGen --> AICheck{Anthropic Key Present?}
+        AICheck -- Yes --> ClaudeAPI[Claude 3.5 Sonnet: Evaluates Code + Behavioral Context]
+        AICheck -- No / Fallback --> HeuristicEngine[Heuristic Rule Matrix: Penalty Score & Labels]
+        ClaudeAPI --> ScoredSnap[Construct Structured Snapshot JSON]
+        HeuristicEngine --> ScoredSnap
+        ScoredSnap --> ReturnSnap[Return Snapshot to Student Client]
+    end
+
+    subgraph RealTimeRelay ["Step 4: Real-Time WebSocket Relay"]
+        ReturnSnap --> EmitWS[emit 'code-snapshot' to Socket.IO Server]
+        EmitWS --> RoomRoute[Socket Server Room Filter: Route to meetingId:admin]
+        RoomRoute --> TeacherWS[Deliver 'receive-code-snapshot' to Teacher]
+    end
+
+    subgraph TeacherAction ["Step 5: Teacher UI Dashboard & Intervention"]
+        TeacherWS --> UpdateRedux[Redux meetingSlice: updateSnapshot]
+        UpdateRedux --> RenderCard[UserCard UI: Update Score Ring & Severity Badge]
+        RenderCard --> RiskEval{Score < 70 or Critical Flag?}
+        RiskEval -- High Risk --> AlertTeacher[Highlight Card in Amber/Red + Display Actionable AI Advice]
+        RiskEval -- Normal --> NormalCard[Green On-Track Status]
+        AlertTeacher --> ClickInspect[Teacher Clicks 'See Code']
+        ClickInspect --> PullCode[Real-Time Pull: Teacher receives Student's exact code in ReadOnlyCodeViewer]
+    end
+
+    classDef studentStyle fill:#1e293b,stroke:#38bdf8,stroke-width:1.5px,color:#ffffff
+    classDef hookStyle fill:#0f172a,stroke:#818cf8,stroke-width:1.5px,color:#ffffff
+    classDef serverStyle fill:#111827,stroke:#34d399,stroke-width:1.5px,color:#ffffff
+    classDef socketStyle fill:#18181b,stroke:#f59e0b,stroke-width:1.5px,color:#ffffff
+    classDef teacherStyle fill:#470000,stroke:#ef4444,stroke-width:1.5px,color:#ffffff
+
+    class Start,Intercept,KeyCheck,CountKey,PasteCheck,FlagPaste,TabCheck,FlagTab,RunCheck,CheckErr studentStyle
+    class LocalRef,TimerFired,BuildReport,PostSnap hookStyle
+    class ContextGen,AICheck,ClaudeAPI,HeuristicEngine,ScoredSnap,ReturnSnap serverStyle
+    class EmitWS,RoomRoute,TeacherWS socketStyle
+    class UpdateRedux,RenderCard,RiskEval,AlertTeacher,NormalCard,ClickInspect,PullCode teacherStyle

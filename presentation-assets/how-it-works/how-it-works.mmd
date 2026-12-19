@@ -1,0 +1,63 @@
+flowchart LR
+    %% ==========================================================
+    %% HOW TEACHVIEW LIVE WORKS — 5-STAGE WORKFLOW & INTERACTION LOOP
+    %% Designed for 16:9 Hackathon Presentation Slide
+    %% ==========================================================
+
+    subgraph S1 ["STAGE 1 · SETUP"]
+        direction TB
+        InstCreate["👨‍🏫 <b>Instructor</b><br/>Creates coding session<br/>via dashboard"]
+        PlatformLink["⚡ <b>TeachView Live</b><br/>Generates unique<br/>meeting URL & code"]
+        InstCreate --> PlatformLink
+    end
+
+    subgraph S2 ["STAGE 2 · ONBOARDING"]
+        direction TB
+        StudJoin["👨‍🎓 <b>Students</b><br/>Enter session URL<br/>& join classroom"]
+        PlatformConn["⚡ <b>TeachView Live</b><br/>Authenticates & connects<br/>to real-time room"]
+        StudJoin --> PlatformConn
+    end
+
+    subgraph S3 ["STAGE 3 · LIVE CODING & COLLABORATION"]
+        direction TB
+        StudCode["👨‍🎓 <b>Student Workspace</b><br/>• Writes code in Monaco editor<br/>• Runs code & views outputs<br/>• Views teacher's live code"]
+        StudChat["💬 <b>Classroom Chat</b><br/>Asks questions & collaborates"]
+        StudCode --- StudChat
+    end
+
+    subgraph S4 ["STAGE 4 · LIVE MONITORING & INSPECTION"]
+        direction TB
+        InstMonitor["👨‍🏫 <b>Instructor Grid</b><br/>• Real-time participant status<br/>• Active, idle, & error counts<br/>• Instant visibility across class"]
+        InstInspect["🔍 <b>On-Demand Code Pull</b><br/>One-click inspect of any<br/>student's live editor buffer"]
+        InstMonitor --> InstInspect
+    end
+
+    subgraph S5 ["STAGE 5 · AI INSIGHTS & INTERVENTION"]
+        direction TB
+        AIProcess["🤖 <b>AI Analysis Engine</b><br/>Processes low-overhead telemetry<br/><i>(keystrokes, pastes, errors, tabs)</i>"]
+        AISnapshot["📋 <b>4-Point Diagnostic Card</b><br/><b>1. Status:</b> Active / Idle / Stuck<br/><b>2. Progress:</b> Code written & runs<br/><b>3. Struggles:</b> Logic & syntax loops<br/><b>4. Advice:</b> Tailored teacher tip"]
+        AIProcess --> AISnapshot
+    end
+
+    %% Sequential Main User Journey
+    PlatformLink ==>|Shares link| StudJoin
+    PlatformConn ==>|Initializes workspace| StudCode
+    StudCode ==>|Streams low-overhead telemetry| AIProcess
+    AISnapshot ==>|Displays alerts & scores| InstMonitor
+
+    %% Continuous Feedback & Guidance Loop (Instructor -> Student)
+    InstInspect -.->|Broadcasts code solution / hints| StudCode
+    InstMonitor -.->|Direct live chat guidance| StudChat
+
+    %% Styling & Visual Hierarchy
+    classDef instStyle fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#ffffff
+    classDef studStyle fill:#0f172a,stroke:#818cf8,stroke-width:2px,color:#ffffff
+    classDef platStyle fill:#111827,stroke:#34d399,stroke-width:2px,color:#ffffff
+    classDef aiStyle fill:#1c1917,stroke:#f59e0b,stroke-width:2px,color:#ffffff
+    classDef snapStyle fill:#2e1065,stroke:#c084fc,stroke-width:2px,color:#ffffff
+
+    class InstCreate,InstMonitor,InstInspect instStyle
+    class StudJoin,StudCode,StudChat studStyle
+    class PlatformLink,PlatformConn platStyle
+    class AIProcess aiStyle
+    class AISnapshot snapStyle
